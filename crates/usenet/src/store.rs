@@ -471,14 +471,9 @@ impl Store {
     /// Plaintext from a CBC stream: each 16-byte block decrypts with the one before it as
     /// its IV, so any range reads from one block earlier.
     fn read_decrypted(&self, d: &Decrypt, start: u64, len: u64, keys: &Keys) -> Result<Vec<u8>, Stop> {
+        d.crypt.check(keys)?;
         let (key, iv, skip): (Vec<u8>, [u8; 16], u64) = match &d.crypt {
-            Crypt::Rar5 { kdf_log2, salt, iv, check } => {
-                let k = keys.rar5(salt, *kdf_log2)?;
-                if check.is_some_and(|c| c != k.check) {
-                    return Err(Stop::BadPassword);
-                }
-                (k.key.to_vec(), *iv, 0)
-            }
+            Crypt::Rar5 { kdf_log2, salt, iv, .. } => (keys.rar5(salt, *kdf_log2)?.key.to_vec(), *iv, 0),
             Crypt::Rar4 { salt } => {
                 let (key, iv) = keys.rar4(salt)?;
                 (key.to_vec(), iv, 0)
